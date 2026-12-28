@@ -25,7 +25,7 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' >&9
 fi
 
 cd "$1" || exit 1
@@ -37,4 +37,6 @@ if [ ! -f "$1" ]; then
     exit 1
 fi
 
-exec java -jar "$1"
+# line-trace.jar rewrites the classes compiled from main.bal as they load, so they report each line
+# they run and each variable they change.
+exec java -javaagent:/opt/test-runner/line-trace.jar=main.bal -jar "$1"
