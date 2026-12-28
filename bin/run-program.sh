@@ -25,7 +25,7 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+    printf '@launched\tprograms.stdout\tprograms.stdout_per_line\n' >&9
 fi
 
 cd "$1" || exit 1
@@ -37,4 +37,6 @@ if [ ! -f "$1" ]; then
     exit 1
 fi
 
-exec java -jar "$1"
+# stdout-per-line.jar replaces System.out before the program starts, so each print is also sent
+# to the caller with the line of main.bal that printed it.
+exec java -javaagent:/opt/test-runner/stdout-per-line.jar=main.bal -jar "$1"
