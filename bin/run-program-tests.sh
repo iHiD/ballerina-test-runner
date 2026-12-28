@@ -37,7 +37,7 @@ run_program() {
     (
         exec 3< "${run_dir}/calls" 4> "${run_dir}/replies"
         while IFS= read -r call <&3; do
-            echo "${call}" >> "${run_dir}/received"
+            printf '%s\n' "${call}" >> "${run_dir}/received"
             case "${call}" in @*) continue ;; esac
             case "${call}" in
                 program_started*) printf 'ok\n' >&4 ;;
@@ -65,7 +65,8 @@ build_program program-tests/maze
 check "maze: build exit code" "${build_exit_code}" 0
 check "maze: build output" "$(cat "${work_dir}/build-output")" ""
 # The runs below would fail if they built the program again.
-rm "${work_dir}/program/main.bal"
+# The file stays, because the line trace reads it to leave out lines that run no statement.
+echo "this line doesn't compile" >> "${work_dir}/program/main.bal"
 
 echo "maze: comparing the calls to expected_calls.txt"
 run_program 'ok\ttrue'
@@ -75,13 +76,20 @@ check "maze: output" "$(cat "${run_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout,program_started 0,move 4,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines,program_started 0,@line_started 4,move 4,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout,program_started 0,move 4,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines,program_started 0,@line_started 4,move 4,"
 check "maze, done: exit code" "${program_exit_code}" 0
+
+echo "lines: comparing the lines, changes and calls to expected_calls.txt"
+build_program program-tests/lines
+check "lines: build exit code" "${build_exit_code}" 0
+run_program 'ok'
+diff "${run_dir}/received" program-tests/lines/expected_calls.txt || exit_code=1
+check "lines: exit code" "${program_exit_code}" 0
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
 build_program program-tests/does-not-compile

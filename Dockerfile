@@ -9,6 +9,10 @@ RUN bal pull ballerinax/java.jdbc:1.15.1
 
 WORKDIR /opt/test-runner
 
+# line-trace.jar makes the student's program report each line it runs (programs.executed_lines).
+COPY line-trace /tmp/line-trace
+RUN sh /tmp/line-trace/build.sh /opt/test-runner/line-trace.jar && rm -r /tmp/line-trace
+
 COPY bin/run.sh bin/run.sh
 COPY bin/build-program.sh bin/build-program.sh
 COPY bin/run-program.sh bin/run-program.sh
