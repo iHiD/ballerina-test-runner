@@ -9,6 +9,7 @@
 # Output:
 # The compiler's error output and exit code.
 # The built program is left in the folder's target/bin folder.
+# If the build fails, the script also sends an error_raised event to the caller for each error.
 
 # Example:
 # ./bin/build-program.sh path/to/program/folder/
@@ -19,10 +20,21 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\tprograms.structured_errors\n' > "${INTEROP_CALLS}"
 fi
+
+runner_dir=$(cd "$(dirname "$0")/.." && pwd)
 
 cd "$1" || exit 1
 
 # The compiler writes its progress to stdout, and its errors and warnings to stderr.
-exec bal build --offline > /dev/null
+compiler_output=$(mktemp)
+bal build --offline > /dev/null 2> "${compiler_output}"
+exit_code=$?
+cat "${compiler_output}" >&2
+
+if [ "${exit_code}" -ne 0 ] && [ -n "${INTEROP_CALLS:-}" ]; then
+    awk -v mode=compile -v entry=main.bal -f "${runner_dir}/bin/program_errors.awk" "${compiler_output}" > "${INTEROP_CALLS}"
+fi
+rm "${compiler_output}"
+exit "${exit_code}"
