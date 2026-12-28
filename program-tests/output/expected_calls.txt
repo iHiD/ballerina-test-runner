@@ -1,0 +1,10 @@
+@launched	programs.stdout	programs.stdout_per_line
+program_started	0
+@stdout_written	14	Starting\n
+move	4
+@stdout_written	5	moved\n
+@stdout_written	16	a\t
+@stdout_written	16	b\\c\n
+@stdout_written	17	3 moves\n
+@stdout_written	9	hello 
+@stdout_written	18	you\n
