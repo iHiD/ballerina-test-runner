@@ -76,7 +76,46 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+### Errors (`programs.structured_errors`)
+
+When the program doesn't compile, `bin/build-program.sh` sends an `@error_raised` event for each error.
+When the program stops with an error, `bin/run-program.sh` sends one.
+The event's fields are the kind, the line, the type and the message, then pairs of a name and a value.
+Each field is escaped, so a tab is written `\t`, a new line `\n` and a backslash `\\`.
+
+| Field | Compile error | Runtime error |
+|---|---|---|
+| kind | `syntax` or `compile` | `runtime` |
+| line | The line the compiler names | The innermost line of `main.bal` in the stack, or empty |
+| type | Empty | The language error's name, such as `IndexOutOfRange`, or empty |
+| message | The compiler's message | The message in the error's detail, or the whole error as Ballerina printed it |
+| `file` | The file the compiler names | `main.bal`, when the line is known |
+| `start_column`, `end_line`, `end_column` | Where the error starts and ends. Columns count from 1, and the end column is the one after the error | Not sent |
+| `raw` | The line the compiler printed for this error, which still goes to the error output | The error and its stack, as the runtime printed them |
+
+After a runtime error, the script sends an `@error_frame_added` event for each place in `main.bal` in the stack, innermost first.
+Its fields are the line, the file and the function.
+
+```
+@error_raised	compile	2		incompatible types: expected 'int', found 'string'	file	main.bal	start_column	17	end_line	2	end_column	22	raw	ERROR [main.bal:(2:17,2:22)] incompatible types: expected 'int', found 'string'
+```
+
+```
+@error_raised	runtime	2	IndexOutOfRange	array index out of range: index: 5, size: 2	file	main.bal	raw	error: {ballerina/lang.array}IndexOutOfRange ...
+@error_frame_added	2	main.bal	inner
+@error_frame_added	6	main.bal	outerFn
+@error_frame_added	11	main.bal	main
+```
+
+The compiler and the runtime print their errors as text only, so [bin/program_errors.awk](bin/program_errors.awk) reads the text.
+
+- The compiler prints no error codes, so a syntax error is told apart by its message, which starts with "missing", "invalid token", "extraneous" or "unterminated".
+  If the compiler finds a syntax error, the build sends only the first one, because the other errors often follow from it.
+- An error in another file, such as `redeclared symbol 'move'` in the world's library, keeps its file and has no line, so the caller marks no line of `main.bal` for it.
+- An error returned from `main`, such as `return error("too big")`, has no line, because the runtime prints only its message.
+- A program that the caller stops, or that its library stops after a failed call, sends no error.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
