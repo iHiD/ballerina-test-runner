@@ -22,6 +22,23 @@ build_program() {
     build_exit_code=$?
 }
 
+# Copies a program's folder and builds it, and records every event the build sends in build_events.
+# $1: program folder
+build_program_with_events() {
+    work_dir=$(mktemp -d)
+    cp -r "$1" "${work_dir}/program"
+    mkfifo "${work_dir}/build-calls"
+    cat "${work_dir}/build-calls" > "${work_dir}/build-events" &
+    reader=$!
+    # The build opens the pipe more than once, so this end stays open until it has finished, as the caller's does.
+    exec 7> "${work_dir}/build-calls"
+    INTEROP_CALLS="${work_dir}/build-calls" bin/build-program.sh "${work_dir}/program" > "${work_dir}/build-output" 2>&1
+    build_exit_code=$?
+    exec 7>&-
+    wait "${reader}"
+    build_events="${work_dir}/build-events"
+}
+
 # Runs the built program, records each line it sends, and answers each one with the given reply.
 # $1: reply to each call
 run_program() {
@@ -76,12 +93,12 @@ check "maze: output" "$(cat "${run_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines,program_started 0,@line_started 4,move 4,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors programs.stdout_per_line,program_started 0,@line_started 4,move 4,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines,program_started 0,@line_started 4,move 4,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors programs.stdout_per_line,program_started 0,@line_started 4,move 4,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "lines: comparing the lines, changes and calls to expected_calls.txt"
@@ -90,6 +107,14 @@ check "lines: build exit code" "${build_exit_code}" 0
 run_program 'ok'
 diff "${run_dir}/received" program-tests/lines/expected_calls.txt || exit_code=1
 check "lines: exit code" "${program_exit_code}" 0
+
+echo "output: comparing the prints and calls to expected_calls.txt"
+build_program program-tests/output
+check "output: build exit code" "${build_exit_code}" 0
+run_program 'ok'
+diff "${run_dir}/received" program-tests/output/expected_calls.txt || exit_code=1
+check "output: exit code" "${program_exit_code}" 0
+check "output: output" "$(cat "${run_dir}/output")" "$(printf 'Starting\nmoved\na\tb\\c\n3 moves\nhello you')"
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
 build_program program-tests/does-not-compile
@@ -107,5 +132,22 @@ grep -q "Run bin/build-program.sh first" "${run_dir}/output" || {
     echo "does-not-compile: the output doesn't say that the program wasn't built"
     exit_code=1
 }
+
+echo "compile-errors: the build sends one event for each error"
+build_program_with_events program-tests/compile-errors
+check "compile-errors: build exit code" "${build_exit_code}" 1
+diff "${build_events}" program-tests/compile-errors/expected_events.txt || exit_code=1
+
+echo "syntax-error: the build sends only the first syntax error"
+build_program_with_events program-tests/syntax-error
+check "syntax-error: build exit code" "${build_exit_code}" 1
+diff "${build_events}" program-tests/syntax-error/expected_events.txt || exit_code=1
+
+echo "panic: the run sends the error and the places in main.bal that were running"
+build_program program-tests/panic
+check "panic: build exit code" "${build_exit_code}" 0
+run_program 'ok'
+check "panic: exit code" "${program_exit_code}" 1
+diff "${run_dir}/received" program-tests/panic/expected_calls.txt || exit_code=1
 
 exit ${exit_code}

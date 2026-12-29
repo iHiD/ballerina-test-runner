@@ -16,6 +16,7 @@ RUN sh /tmp/line-trace/build.sh /opt/test-runner/line-trace.jar && rm -r /tmp/li
 COPY bin/run.sh bin/run.sh
 COPY bin/build-program.sh bin/build-program.sh
 COPY bin/run-program.sh bin/run-program.sh
+COPY bin/program_errors.awk bin/program_errors.awk
 COPY bin/test-report-to-exercism-result bin/test-report-to-exercism-result
 
 RUN bal build bin/test-report-to-exercism-result
