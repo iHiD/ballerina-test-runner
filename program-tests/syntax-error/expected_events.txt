@@ -1,2 +1,2 @@
-@launched	programs.stdout	programs.structured_errors
+@launched	programs.stdout	programs.executed_lines	programs.structured_errors	programs.stdout_per_line
 @error_raised	syntax	2		invalid token ';'	file	main.bal	start_column	18	end_line	2	end_column	19	raw	ERROR [main.bal:(2:18,2:19)] invalid token ';'

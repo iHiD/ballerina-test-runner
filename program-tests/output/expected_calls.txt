@@ -1,0 +1,21 @@
+@launched	programs.stdout	programs.executed_lines	programs.structured_errors	programs.stdout_per_line
+program_started	0
+@line_started	14
+@stdout_written	14	Starting\n
+@line_started	15
+@line_started	4
+move	4
+@line_started	5
+@stdout_written	5	moved\n
+@line_started	16
+@stdout_written	16	a\t
+@stdout_written	16	b\\c\n
+@line_started	17
+@stdout_written	17	3 moves\n
+@line_started	18
+@line_started	9
+@variable_changed	9	who	"you"
+@stdout_written	9	hello 
+@line_started	10
+@line_started	18
+@stdout_written	18	you\n

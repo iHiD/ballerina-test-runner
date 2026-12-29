@@ -1,6 +1,11 @@
-@launched	programs.stdout	programs.structured_errors
+@launched	programs.stdout	programs.executed_lines	programs.structured_errors	programs.stdout_per_line
 program_started	0
+@line_started	10
 move	10
+@line_started	11
+@line_started	6
+@line_started	2
+@variable_changed	2	xs	[1,2]
 @error_raised	runtime	2	IndexOutOfRange	array index out of range: index: 5, size: 2	file	main.bal	raw	error: {ballerina/lang.array}IndexOutOfRange {"message":"array index out of range: index: 5, size: 2"}\n\tat exercism.solution.0:inner(main.bal:2)\n\t   exercism.solution.0:outerFn(main.bal:6)\n\t   exercism.solution.0:main(main.bal:11)
 @error_frame_added	2	main.bal	inner
 @error_frame_added	6	main.bal	outerFn

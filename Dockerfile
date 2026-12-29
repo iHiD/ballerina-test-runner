@@ -13,6 +13,10 @@ WORKDIR /opt/test-runner
 COPY line-trace /tmp/line-trace
 RUN sh /tmp/line-trace/build.sh /opt/test-runner/line-trace.jar && rm -r /tmp/line-trace
 
+# stdout-per-line.jar sends each print of the student's program with the line that printed it (programs.stdout_per_line).
+COPY stdout-per-line /tmp/stdout-per-line
+RUN sh /tmp/stdout-per-line/build.sh /opt/test-runner/stdout-per-line.jar && rm -r /tmp/stdout-per-line
+
 COPY bin/run.sh bin/run.sh
 COPY bin/build-program.sh bin/build-program.sh
 COPY bin/run-program.sh bin/run-program.sh
